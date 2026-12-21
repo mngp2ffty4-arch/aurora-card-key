@@ -1,0 +1,1736 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#080a14">
+  <title>Aurora · 卡密生成器</title>
+  <style>
+    :root {
+      --bg: #070811;
+      --card: rgba(18, 20, 37, 0.72);
+      --card-border: rgba(255, 255, 255, 0.1);
+      --text: #f6f7ff;
+      --muted: #989db8;
+      --purple: #9b8cff;
+      --purple-light: #c0b6ff;
+      --cyan: #68e1fd;
+      --green: #67edbd;
+      --red: #ff7d91;
+      --yellow: #ffd278;
+      --shadow: 0 32px 90px rgba(0, 0, 0, 0.48);
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html {
+      color-scheme: dark;
+    }
+
+    body {
+      min-height: 100vh;
+      min-height: 100svh;
+      overflow-x: hidden;
+      color: var(--text);
+      background:
+        radial-gradient(circle at 15% 15%, rgba(109, 77, 211, 0.13), transparent 34%),
+        radial-gradient(circle at 85% 80%, rgba(33, 137, 178, 0.1), transparent 35%),
+        var(--bg);
+      font-family: Inter, "SF Pro Display", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    button,
+    input,
+    select {
+      font: inherit;
+    }
+
+    button {
+      color: inherit;
+    }
+
+    button,
+    .chip {
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    .background {
+      position: fixed;
+      inset: 0;
+      z-index: -3;
+      overflow: hidden;
+      pointer-events: none;
+    }
+
+    .grid {
+      position: absolute;
+      inset: 0;
+      opacity: 0.24;
+      background-image:
+        linear-gradient(rgba(255, 255, 255, 0.035) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255, 255, 255, 0.035) 1px, transparent 1px);
+      background-size: 64px 64px;
+      mask-image: radial-gradient(ellipse at center, black 5%, transparent 72%);
+    }
+
+    .orb {
+      position: absolute;
+      border-radius: 50%;
+      filter: blur(100px);
+      opacity: 0.22;
+      animation: drift 16s ease-in-out infinite alternate;
+    }
+
+    .orb-one {
+      width: 440px;
+      height: 440px;
+      top: -160px;
+      left: 5%;
+      background: #7556ff;
+    }
+
+    .orb-two {
+      width: 380px;
+      height: 380px;
+      right: -100px;
+      bottom: -100px;
+      background: #087ca5;
+      animation-delay: -7s;
+    }
+
+    .orb-three {
+      width: 260px;
+      height: 260px;
+      top: 48%;
+      left: 46%;
+      background: #b143c9;
+      opacity: 0.09;
+      animation-delay: -4s;
+    }
+
+    #starCanvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      opacity: 0.65;
+    }
+
+    .cursor-glow {
+      position: fixed;
+      z-index: -2;
+      width: 520px;
+      height: 520px;
+      left: 0;
+      top: 0;
+      border-radius: 50%;
+      pointer-events: none;
+      opacity: 0;
+      background: radial-gradient(circle, rgba(139, 116, 255, 0.075), transparent 67%);
+      transform: translate(-50%, -50%);
+      transition: opacity 0.4s;
+    }
+
+    body:hover .cursor-glow {
+      opacity: 1;
+    }
+
+    .page {
+      width: min(1060px, calc(100% - 48px));
+      min-height: 100vh;
+      min-height: 100svh;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* ===== 顶部栏 ===== */
+    .topbar {
+      height: 96px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      flex-shrink: 0;
+    }
+
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 12px;
+      color: var(--text);
+      text-decoration: none;
+      font-size: 18px;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+    }
+
+    .brand-mark {
+      position: relative;
+      width: 34px;
+      height: 34px;
+      display: grid;
+      place-items: center;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      border-radius: 11px;
+      background: linear-gradient(145deg, rgba(164, 142, 255, 0.26), rgba(92, 222, 255, 0.07));
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.15), 0 7px 24px rgba(97, 72, 195, 0.18);
+      flex-shrink: 0;
+    }
+
+    .brand-mark::after {
+      content: "";
+      position: absolute;
+      inset: 6px;
+      border: 1px solid rgba(196, 184, 255, 0.28);
+      border-radius: 7px;
+      transform: rotate(45deg);
+    }
+
+    .brand-mark svg {
+      width: 17px;
+      position: relative;
+      z-index: 1;
+    }
+
+    .brand-sub {
+      margin-left: 2px;
+      padding-left: 14px;
+      border-left: 1px solid rgba(255, 255, 255, 0.12);
+      color: #9da3bb;
+      font-size: 13px;
+      font-weight: 500;
+      letter-spacing: 0.02em;
+    }
+
+    .top-status {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      color: #9da3bb;
+      font-size: 12px;
+      letter-spacing: 0.04em;
+      text-align: right;
+    }
+
+    .status-dot {
+      width: 7px;
+      height: 7px;
+      flex-shrink: 0;
+      border-radius: 50%;
+      background: var(--green);
+      box-shadow: 0 0 0 5px rgba(103, 237, 189, 0.08), 0 0 16px rgba(103, 237, 189, 0.55);
+      animation: statusPulse 2.6s ease-in-out infinite;
+    }
+
+    /* ===== 标题区 ===== */
+    .main {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 24px;
+      padding: 14px 0 48px;
+    }
+
+    .hero {
+      padding: 10px 6px 4px;
+      animation: enterLeft 0.8s cubic-bezier(0.2, 0.75, 0.25, 1) both;
+    }
+
+    .eyebrow {
+      width: fit-content;
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      margin-bottom: 20px;
+      padding: 8px 13px;
+      border: 1px solid rgba(169, 150, 255, 0.18);
+      border-radius: 99px;
+      color: #b9aefe;
+      background: rgba(139, 111, 240, 0.065);
+      font-size: 11px;
+      font-weight: 650;
+      letter-spacing: 0.15em;
+    }
+
+    .eyebrow svg {
+      width: 14px;
+      height: 14px;
+    }
+
+    h1 {
+      font-size: clamp(34px, 4.4vw, 54px);
+      line-height: 1.18;
+      font-weight: 700;
+      letter-spacing: -0.05em;
+    }
+
+    .gradient-text {
+      color: transparent;
+      background: linear-gradient(105deg, #f4f1ff 5%, #b8a8ff 45%, #7edff6 95%);
+      background-clip: text;
+      -webkit-background-clip: text;
+    }
+
+    .intro-description {
+      max-width: 640px;
+      margin-top: 16px;
+      color: var(--muted);
+      font-size: 15px;
+      line-height: 1.85;
+    }
+
+    /* ===== 玻璃面板 ===== */
+    .glass-panel {
+      position: relative;
+      overflow: hidden;
+      padding: 30px;
+      border: 1px solid var(--card-border);
+      border-radius: 28px;
+      background:
+        linear-gradient(145deg, rgba(255, 255, 255, 0.055), transparent 38%),
+        var(--card);
+      box-shadow: var(--shadow), inset 0 1px 0 rgba(255, 255, 255, 0.07);
+      backdrop-filter: blur(28px) saturate(135%);
+      -webkit-backdrop-filter: blur(28px) saturate(135%);
+      animation: enterUp 0.85s 0.06s cubic-bezier(0.2, 0.75, 0.25, 1) both;
+    }
+
+    .glass-panel::before {
+      content: "";
+      position: absolute;
+      left: 12%;
+      right: 12%;
+      top: -1px;
+      height: 1px;
+      background: linear-gradient(90deg, transparent, rgba(187, 172, 255, 0.75), transparent);
+    }
+
+    .glass-panel::after {
+      content: "";
+      position: absolute;
+      width: 190px;
+      height: 190px;
+      top: -125px;
+      right: -70px;
+      border-radius: 50%;
+      background: rgba(135, 106, 255, 0.15);
+      filter: blur(30px);
+      pointer-events: none;
+    }
+
+    /* ===== 生成表单 ===== */
+    .field-grid {
+      position: relative;
+      z-index: 1;
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 18px;
+    }
+
+    .field-label {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 10px;
+      color: #c7cadb;
+      font-size: 12px;
+      font-weight: 550;
+    }
+
+    .field-label span:last-child {
+      color: #656c86;
+      font-size: 10px;
+      font-weight: 400;
+      text-align: right;
+    }
+
+    .text-input {
+      width: 100%;
+      height: 54px;
+      padding: 0 16px;
+      border: 1px solid rgba(255, 255, 255, 0.095);
+      outline: none;
+      border-radius: 15px;
+      color: #f2f0ff;
+      background: rgba(5, 6, 15, 0.42);
+      caret-color: var(--purple);
+      font-size: 14px;
+      font-weight: 600;
+      transition: border-color 0.22s, box-shadow 0.22s, background 0.22s;
+    }
+
+    .text-input::placeholder {
+      color: #4f556d;
+      font-weight: 400;
+    }
+
+    .text-input:hover {
+      border-color: rgba(255, 255, 255, 0.15);
+    }
+
+    .text-input:focus {
+      border-color: rgba(158, 136, 255, 0.58);
+      background: rgba(8, 8, 20, 0.58);
+      box-shadow: 0 0 0 4px rgba(139, 111, 244, 0.085), 0 8px 26px rgba(0, 0, 0, 0.13);
+    }
+
+    .text-input[type="number"] {
+      -moz-appearance: textfield;
+      appearance: textfield;
+      font-family: var(--mono);
+      letter-spacing: 0.04em;
+    }
+
+    .text-input[type="number"]::-webkit-outer-spin-button,
+    .text-input[type="number"]::-webkit-inner-spin-button {
+      -webkit-appearance: none;
+      margin: 0;
+    }
+
+    .select-wrap {
+      position: relative;
+    }
+
+    .select-wrap::after {
+      content: "";
+      position: absolute;
+      top: 50%;
+      right: 18px;
+      width: 7px;
+      height: 7px;
+      border-right: 1.6px solid #838aa5;
+      border-bottom: 1.6px solid #838aa5;
+      transform: translateY(-70%) rotate(45deg);
+      pointer-events: none;
+    }
+
+    select.text-input {
+      appearance: none;
+      -webkit-appearance: none;
+      padding-right: 40px;
+      cursor: pointer;
+    }
+
+    select.text-input option {
+      color: #f2f0ff;
+      background: #121425;
+    }
+
+    .chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 10px;
+    }
+
+    .chip {
+      padding: 5px 11px;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 99px;
+      color: #9aa0ba;
+      background: rgba(255, 255, 255, 0.03);
+      cursor: pointer;
+      font-family: var(--mono);
+      font-size: 11px;
+      transition: 0.2s;
+    }
+
+    .chip:hover {
+      border-color: rgba(163, 142, 255, 0.3);
+      color: #c7bcff;
+      background: rgba(149, 123, 255, 0.075);
+    }
+
+    .chip.active {
+      border-color: rgba(163, 142, 255, 0.48);
+      color: #e6e0ff;
+      background: rgba(149, 123, 255, 0.16);
+    }
+
+    .submit-button {
+      position: relative;
+      z-index: 1;
+      width: 100%;
+      height: 54px;
+      margin-top: 24px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      overflow: hidden;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 15px;
+      color: white;
+      background: linear-gradient(105deg, #7457dc, #967bea 52%, #697cd9);
+      box-shadow: 0 12px 30px rgba(92, 62, 181, 0.27), inset 0 1px 0 rgba(255, 255, 255, 0.2);
+      cursor: pointer;
+      font-size: 14px;
+      font-weight: 650;
+      letter-spacing: 0.04em;
+      transition: transform 0.2s, box-shadow 0.2s, filter 0.2s;
+    }
+
+    .submit-button::before {
+      content: "";
+      position: absolute;
+      top: 0;
+      left: -100%;
+      width: 55%;
+      height: 100%;
+      background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.18), transparent);
+      transform: skewX(-25deg);
+      transition: left 0.65s;
+    }
+
+    .submit-button:hover:not(:disabled) {
+      transform: translateY(-2px);
+      filter: brightness(1.08);
+      box-shadow: 0 16px 36px rgba(92, 62, 181, 0.37), inset 0 1px 0 rgba(255, 255, 255, 0.22);
+    }
+
+    .submit-button:hover::before {
+      left: 145%;
+    }
+
+    .submit-button:active:not(:disabled) {
+      transform: translateY(0);
+    }
+
+    .submit-button:disabled {
+      cursor: wait;
+      opacity: 0.82;
+    }
+
+    .submit-button svg {
+      width: 17px;
+      height: 17px;
+      transition: transform 0.2s;
+    }
+
+    .submit-button:hover svg {
+      transform: rotate(18deg) scale(1.08);
+    }
+
+    .spinner {
+      display: none;
+      width: 18px;
+      height: 18px;
+      border: 2px solid rgba(255, 255, 255, 0.28);
+      border-top-color: white;
+      border-radius: 50%;
+      animation: spin 0.7s linear infinite;
+    }
+
+    .submit-button.loading .spinner {
+      display: block;
+    }
+
+    .submit-button.loading .button-arrow {
+      display: none;
+    }
+
+    .message {
+      position: relative;
+      z-index: 1;
+      display: none;
+      align-items: flex-start;
+      gap: 8px;
+      margin-top: 15px;
+      padding: 11px 12px;
+      border: 1px solid transparent;
+      border-radius: 11px;
+      font-size: 12px;
+      line-height: 1.55;
+      animation: messageIn 0.25s ease both;
+    }
+
+    .message.visible {
+      display: flex;
+    }
+
+    .message.error {
+      border-color: rgba(255, 125, 145, 0.14);
+      color: #ff9bab;
+      background: rgba(255, 91, 117, 0.065);
+    }
+
+    .message.warning {
+      border-color: rgba(255, 210, 120, 0.14);
+      color: #f3cf8c;
+      background: rgba(255, 196, 88, 0.055);
+    }
+
+    .message svg {
+      width: 15px;
+      height: 15px;
+      flex-shrink: 0;
+      margin-top: 1px;
+    }
+
+    .gen-meta {
+      position: relative;
+      z-index: 1;
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 10px 18px;
+      flex-wrap: wrap;
+      margin-top: 16px;
+      color: #6f768e;
+      font-size: 11px;
+      line-height: 1.6;
+    }
+
+    /* ===== 卡密列表 ===== */
+    .list-panel {
+      animation-delay: 0.14s;
+    }
+
+    .list-head {
+      position: relative;
+      z-index: 1;
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+
+    .list-title {
+      display: flex;
+      align-items: flex-start;
+      gap: 13px;
+      min-width: 0;
+    }
+
+    .key-emblem {
+      width: 44px;
+      height: 44px;
+      flex-shrink: 0;
+      display: grid;
+      place-items: center;
+      border: 1px solid rgba(173, 153, 255, 0.2);
+      border-radius: 14px;
+      color: #c0b2ff;
+      background: linear-gradient(145deg, rgba(154, 128, 255, 0.16), rgba(154, 128, 255, 0.04));
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.09);
+    }
+
+    .key-emblem svg {
+      width: 20px;
+      height: 20px;
+    }
+
+    .list-title h2 {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+      font-size: 18px;
+      font-weight: 650;
+      letter-spacing: -0.02em;
+    }
+
+    .count-badge {
+      padding: 4px 9px;
+      border: 1px solid rgba(173, 153, 255, 0.22);
+      border-radius: 99px;
+      color: #c0b2ff;
+      background: rgba(154, 128, 255, 0.09);
+      font-family: var(--mono);
+      font-size: 10px;
+      font-weight: 600;
+      letter-spacing: 0.02em;
+    }
+
+    .list-title p {
+      margin-top: 6px;
+      color: #7b829c;
+      font-size: 12px;
+      line-height: 1.65;
+    }
+
+    .list-actions {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .ghost-button {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      height: 34px;
+      padding: 0 12px;
+      border: 1px solid rgba(255, 255, 255, 0.09);
+      border-radius: 10px;
+      color: #c3c7d9;
+      background: rgba(255, 255, 255, 0.035);
+      cursor: pointer;
+      font-size: 12px;
+      white-space: nowrap;
+      transition: 0.2s;
+    }
+
+    .ghost-button svg {
+      width: 13px;
+      height: 13px;
+      flex-shrink: 0;
+    }
+
+    .ghost-button:hover:not(:disabled) {
+      border-color: rgba(158, 136, 255, 0.4);
+      color: #e3dcff;
+      background: rgba(149, 123, 255, 0.09);
+    }
+
+    .ghost-button:disabled {
+      cursor: wait;
+      opacity: 0.5;
+    }
+
+    .ghost-button.primary {
+      border-color: rgba(158, 136, 255, 0.35);
+      color: #efeaff;
+      background: linear-gradient(105deg, rgba(116, 87, 220, 0.78), rgba(105, 124, 217, 0.68));
+      box-shadow: 0 8px 22px rgba(92, 62, 181, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+    }
+
+    .ghost-button.primary:hover:not(:disabled) {
+      filter: brightness(1.1);
+      color: #ffffff;
+      background: linear-gradient(105deg, rgba(116, 87, 220, 0.78), rgba(105, 124, 217, 0.68));
+    }
+
+    .ghost-button.danger:hover:not(:disabled) {
+      border-color: rgba(255, 125, 145, 0.35);
+      color: #ffafbc;
+      background: rgba(255, 91, 117, 0.07);
+    }
+
+    .key-list {
+      position: relative;
+      z-index: 1;
+      margin-top: 20px;
+      max-height: 430px;
+      overflow-y: auto;
+      border: 1px solid rgba(255, 255, 255, 0.07);
+      border-radius: 16px;
+      background: rgba(4, 7, 14, 0.28);
+      overscroll-behavior: contain;
+    }
+
+    .key-list::-webkit-scrollbar {
+      width: 8px;
+    }
+
+    .key-list::-webkit-scrollbar-thumb {
+      border: 2px solid transparent;
+      border-radius: 99px;
+      background: rgba(255, 255, 255, 0.1);
+      background-clip: content-box;
+    }
+
+    .key-list::-webkit-scrollbar-track {
+      background: transparent;
+    }
+
+    .key-row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 10px 14px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.045);
+    }
+
+    .key-row:last-child {
+      border-bottom: 0;
+    }
+
+    .key-row.fresh {
+      animation: rowIn 1.9s ease both;
+    }
+
+    .key-index {
+      width: 28px;
+      flex-shrink: 0;
+      color: #5d6480;
+      font-family: var(--mono);
+      font-size: 10px;
+      letter-spacing: 0.04em;
+    }
+
+    .key-text {
+      color: #ece8ff;
+      font-family: var(--mono);
+      font-size: 13px;
+      font-weight: 600;
+      letter-spacing: 0.07em;
+      white-space: nowrap;
+    }
+
+    .key-tag {
+      margin-left: auto;
+      flex-shrink: 0;
+      padding: 3px 9px;
+      border: 1px solid rgba(255, 255, 255, 0.07);
+      border-radius: 99px;
+      color: #8f95b0;
+      background: rgba(255, 255, 255, 0.03);
+      font-size: 10px;
+      white-space: nowrap;
+    }
+
+    .copy-button {
+      width: 30px;
+      height: 30px;
+      flex-shrink: 0;
+      display: grid;
+      place-items: center;
+      border: 0;
+      border-radius: 9px;
+      color: #757c96;
+      background: transparent;
+      cursor: pointer;
+      transition: 0.2s;
+    }
+
+    .copy-button:hover {
+      color: #c7bcff;
+      background: rgba(255, 255, 255, 0.06);
+    }
+
+    .copy-button svg {
+      width: 15px;
+      height: 15px;
+    }
+
+    .empty-state {
+      padding: 46px 20px;
+      text-align: center;
+      color: #5f6680;
+      font-size: 12px;
+      line-height: 1.9;
+    }
+
+    .empty-state svg {
+      width: 26px;
+      height: 26px;
+      margin-bottom: 8px;
+      color: #515873;
+    }
+
+    /* ===== 使用说明 ===== */
+    .tip-panel {
+      position: relative;
+      padding: 22px 26px;
+      border: 1px solid rgba(255, 255, 255, 0.07);
+      border-radius: 22px;
+      background:
+        linear-gradient(145deg, rgba(255, 255, 255, 0.035), transparent 45%),
+        rgba(14, 16, 31, 0.55);
+      backdrop-filter: blur(22px);
+      -webkit-backdrop-filter: blur(22px);
+      animation: enterUp 0.85s 0.2s cubic-bezier(0.2, 0.75, 0.25, 1) both;
+    }
+
+    .tip-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .tip-badge {
+      color: #8f86c9;
+      font-size: 10px;
+      font-weight: 650;
+      letter-spacing: 0.16em;
+    }
+
+    .mini-sync {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 2px;
+      border: 0;
+      color: #8a90ab;
+      background: transparent;
+      cursor: pointer;
+      font-size: 11px;
+      transition: color 0.2s;
+    }
+
+    .mini-sync:hover:not(:disabled) {
+      color: #c7bcff;
+    }
+
+    .mini-sync:disabled {
+      cursor: wait;
+      opacity: 0.5;
+    }
+
+    .mini-sync svg {
+      width: 12px;
+      height: 12px;
+    }
+
+    .tip-steps {
+      margin: 14px 0 0 18px;
+      color: #a9aec6;
+      font-size: 12.5px;
+      line-height: 2;
+    }
+
+    .tip-steps li {
+      padding-left: 4px;
+    }
+
+    .tip-steps li::marker {
+      color: #8f7cf5;
+      font-weight: 600;
+    }
+
+    .tip-steps strong {
+      color: #dcd8f6;
+      font-weight: 600;
+    }
+
+    .tip-note {
+      margin-top: 14px;
+      padding-top: 13px;
+      border-top: 1px solid rgba(255, 255, 255, 0.055);
+      color: #6c738d;
+      font-size: 11px;
+      line-height: 1.8;
+    }
+
+    .footer {
+      min-height: 64px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 20px;
+      border-top: 1px solid rgba(255, 255, 255, 0.045);
+      color: #4f566e;
+      font-size: 10px;
+      letter-spacing: 0.025em;
+    }
+
+    .footer span:last-child {
+      font-family: var(--mono);
+      letter-spacing: 0.08em;
+    }
+
+    .toast {
+      position: fixed;
+      z-index: 20;
+      left: 50%;
+      bottom: 28px;
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      max-width: calc(100vw - 32px);
+      padding: 12px 17px;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 13px;
+      color: #d9dcea;
+      background: rgba(24, 26, 43, 0.92);
+      box-shadow: 0 14px 45px rgba(0, 0, 0, 0.4);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      font-size: 12px;
+      line-height: 1.5;
+      opacity: 0;
+      pointer-events: none;
+      transform: translate(-50%, 18px);
+      transition: 0.3s;
+    }
+
+    .toast.visible {
+      opacity: 1;
+      transform: translate(-50%, 0);
+    }
+
+    .toast svg {
+      width: 15px;
+      height: 15px;
+      flex-shrink: 0;
+      color: var(--green);
+    }
+
+    @keyframes drift {
+      to { transform: translate(70px, 55px) scale(1.15); }
+    }
+
+    @keyframes statusPulse {
+      50% { opacity: 0.55; box-shadow: 0 0 0 8px rgba(103, 237, 189, 0.025), 0 0 12px rgba(103, 237, 189, 0.25); }
+    }
+
+    @keyframes enterLeft {
+      from { opacity: 0; transform: translateX(-24px); }
+      to { opacity: 1; transform: translateX(0); }
+    }
+
+    @keyframes enterUp {
+      from { opacity: 0; transform: translateY(20px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    @keyframes messageIn {
+      from { opacity: 0; transform: translateY(-4px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+
+    @keyframes rowIn {
+      0% { opacity: 0; background: rgba(139, 111, 244, 0.16); }
+      30% { opacity: 1; background: rgba(139, 111, 244, 0.12); }
+      100% { background: transparent; }
+    }
+
+    @media (max-width: 860px) {
+      .field-grid {
+        grid-template-columns: 1fr;
+        gap: 20px;
+      }
+    }
+
+    @media (max-width: 600px) {
+      .page {
+        width: min(100% - 28px, 480px);
+      }
+
+      .topbar {
+        height: 76px;
+      }
+
+      .brand {
+        font-size: 16px;
+      }
+
+      .brand-sub {
+        font-size: 11px;
+      }
+
+      .top-status {
+        font-size: 10px;
+        letter-spacing: 0.01em;
+      }
+
+      .hero {
+        padding: 4px 0 0;
+      }
+
+      .eyebrow {
+        margin-bottom: 16px;
+      }
+
+      h1 {
+        font-size: 32px;
+      }
+
+      .intro-description {
+        font-size: 13px;
+      }
+
+      .glass-panel {
+        padding: 22px 18px;
+        border-radius: 22px;
+      }
+
+      .list-title p {
+        font-size: 11px;
+      }
+
+      .list-head {
+        flex-direction: column;
+      }
+
+      .list-actions {
+        width: 100%;
+      }
+
+      .ghost-button {
+        flex: 1 1 auto;
+      }
+
+      .key-row {
+        gap: 8px;
+        padding: 9px 10px;
+      }
+
+      .key-index {
+        width: 22px;
+      }
+
+      .key-text {
+        font-size: 12px;
+        letter-spacing: 0.04em;
+      }
+
+      .key-tag {
+        display: none;
+      }
+
+      .tip-panel {
+        padding: 20px 18px;
+      }
+
+      .footer {
+        justify-content: center;
+        text-align: center;
+      }
+
+      .footer span:last-child {
+        display: none;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *,
+      *::before,
+      *::after {
+        scroll-behavior: auto !important;
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+      }
+
+      .cursor-glow,
+      #starCanvas {
+        display: none;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="background" aria-hidden="true">
+    <canvas id="starCanvas"></canvas>
+    <div class="grid"></div>
+    <div class="orb orb-one"></div>
+    <div class="orb orb-two"></div>
+    <div class="orb orb-three"></div>
+  </div>
+  <div class="cursor-glow" id="cursorGlow" aria-hidden="true"></div>
+
+  <div class="page">
+    <header class="topbar">
+      <a class="brand" href="#" aria-label="Aurora 卡密生成器">
+        <span class="brand-mark">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7">
+            <path d="m12 3 2.2 6.8L21 12l-6.8 2.2L12 21l-2.2-6.8L3 12l6.8-2.2L12 3Z"/>
+          </svg>
+        </span>
+        Aurora
+        <span class="brand-sub">卡密生成器</span>
+      </a>
+      <div class="top-status">
+        <span class="status-dot"></span>
+        浏览器本地生成 · 加密级随机
+      </div>
+    </header>
+
+    <main class="main">
+      <section class="hero">
+        <div class="eyebrow">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+            <path d="M4 7V5a1 1 0 0 1 1-1h2M20 7V5a1 1 0 0 0-1-1h-2M4 17v2a1 1 0 0 0 1 1h2M20 17v2a1 1 0 0 1-1 1h-2"/>
+            <path d="M8 12h8"/>
+          </svg>
+          BATCH GENERATOR
+        </div>
+        <h1>批量生成 <span class="gradient-text">SK- 卡密</span></h1>
+        <p class="intro-description">
+          每张卡密由 SK- 前缀加 15 位随机字符组成，随机源来自浏览器加密级 API，批量生成自动去重，导出后写入 GitHub 卡密库即可在云端验证页使用。
+        </p>
+      </section>
+
+      <section class="glass-panel" aria-label="卡密批量生成">
+        <form id="genForm" novalidate>
+          <div class="field-grid">
+            <div class="field">
+              <label class="field-label" for="countInput">
+                <span>生成数量</span>
+                <span>单次 1 – 1000 张</span>
+              </label>
+              <input class="text-input" id="countInput" type="number" min="1" max="1000" step="1" value="10" inputmode="numeric" autocomplete="off">
+              <div class="chips" aria-label="快捷数量">
+                <button class="chip active" type="button" data-count="10">10</button>
+                <button class="chip" type="button" data-count="50">50</button>
+                <button class="chip" type="button" data-count="100">100</button>
+                <button class="chip" type="button" data-count="500">500</button>
+              </div>
+            </div>
+
+            <div class="field">
+              <label class="field-label" for="planInput">
+                <span>授权版本</span>
+                <span>显示在验证成功页</span>
+              </label>
+              <input class="text-input" id="planInput" type="text" value="星耀专业版" maxlength="16" placeholder="例如：星耀专业版" autocomplete="off" spellcheck="false">
+            </div>
+
+            <div class="field">
+              <label class="field-label" for="durationSelect">
+                <span>有效期限</span>
+                <span>到期后验证页提示已过期</span>
+              </label>
+              <div class="select-wrap">
+                <select class="text-input" id="durationSelect">
+                  <option value="30">30 天</option>
+                  <option value="180">180 天</option>
+                  <option value="365" selected>365 天</option>
+                  <option value="permanent">永久有效</option>
+                </select>
+              </div>
+            </div>
+          </div>
+
+          <button class="submit-button" id="genButton" type="submit">
+            <span class="spinner" aria-hidden="true"></span>
+            <span id="genButtonText">批量生成卡密</span>
+            <svg class="button-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+              <path d="m12 3 2.2 6.8L21 12l-6.8 2.2L12 21l-2.2-6.8L3 12l6.8-2.2L12 3Z"/>
+            </svg>
+          </button>
+
+          <div class="message" id="genMessage" role="alert">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M12 7v6m0 4h.01"/></svg>
+            <span id="genMessageText"></span>
+          </div>
+        </form>
+
+        <div class="gen-meta">
+          <span id="libraryStatus">正在同步线上卡密库…</span>
+          <span id="totalStatus">列表共 0 张卡密</span>
+        </div>
+      </section>
+
+      <section class="glass-panel list-panel" aria-label="卡密列表">
+        <div class="list-head">
+          <div class="list-title">
+            <div class="key-emblem">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7">
+                <circle cx="8" cy="15" r="4"/>
+                <path d="m11 12 8-8m-3 3 3 3m-6 0 2 2"/>
+              </svg>
+            </div>
+            <div>
+              <h2>卡密列表 <span class="count-badge" id="resultCount">共 0 张</span></h2>
+              <p>线上卡密库已有的卡密与新生成的卡密会一起显示，导出时全量写入 keys.json。</p>
+            </div>
+          </div>
+          <div class="list-actions">
+            <button class="ghost-button" id="copyAllButton" type="button">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/></svg>
+              复制全部
+            </button>
+            <button class="ghost-button" id="downloadTxtButton" type="button">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11m0 0 4-4m-4 4-4-4M5 19h14"/></svg>
+              下载 TXT
+            </button>
+            <button class="ghost-button primary" id="exportJsonButton" type="button">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4c-2 0-2 2-2 4s0 4-2 4c2 0 2 2 2 4s0 4 2 4M15 4c2 0 2 2 2 4s0 4 2 4c-2 0-2 2-2 4s0 4-2 4"/></svg>
+              导出 keys.json
+            </button>
+            <button class="ghost-button danger" id="clearButton" type="button">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 7h14M10 7V5h4v2m-6 0 1 12h6l1-12"/></svg>
+              清空
+            </button>
+          </div>
+        </div>
+        <div class="key-list" id="keyList"></div>
+      </section>
+
+      <section class="tip-panel" aria-label="使用说明">
+        <div class="tip-head">
+          <span class="tip-badge">HOW TO USE</span>
+          <button class="mini-sync" id="syncButton" type="button">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 0 0-14.9-3M4 13a8 8 0 0 0 14.9 3M4 4v4h4M20 20v-4h-4"/></svg>
+            重新同步卡密库
+          </button>
+        </div>
+        <ol class="tip-steps">
+          <li><strong>生成并导出</strong>：点击「导出 keys.json」，文件包含当前列表里的全部卡密。</li>
+          <li><strong>更新卡密库</strong>：到 GitHub 仓库 mngp2ffty4-arch/aurora-card-key 打开 keys.json，上传并覆盖为刚导出的文件。</li>
+          <li><strong>同步验证</strong>：刷新云端卡密验证页，顶部显示「卡密库已同步」后，把 SK- 卡密发给用户即可验证。</li>
+        </ol>
+        <p class="tip-note">安全提示：纯前端方案的卡密库是公开文件，任何人都能查看源码，仅适合演示或轻度防护；正式售卖建议接入服务端校验卡密。</p>
+      </section>
+    </main>
+
+    <footer class="footer">
+      <span>© 2025 Aurora Access. 让每一次连接都值得信赖。</span>
+      <span>GENERATOR / V1.0</span>
+    </footer>
+  </div>
+
+  <div class="toast" id="toast" role="status">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m5 12 4 4L19 6"/></svg>
+    <span id="toastText"></span>
+  </div>
+
+  <script>
+    (() => {
+      "use strict";
+
+      // ===== 卡密库配置：与 GitHub 仓库 mngp2ffty4-arch/aurora-card-key 的 keys.json 保持一致 =====
+      const REPO_OWNER = "mngp2ffty4-arch";
+      const REPO_NAME = "aurora-card-key";
+      const REPO_BRANCH = "main";
+      const LIBRARY_SOURCES = [
+        `https://raw.githubusercontent.com/${REPO_OWNER}/${REPO_NAME}/${REPO_BRANCH}/keys.json`,
+        `https://fastly.jsdelivr.net/gh/${REPO_OWNER}/${REPO_NAME}@${REPO_BRANCH}/keys.json`,
+        `https://cdn.jsdelivr.net/gh/${REPO_OWNER}/${REPO_NAME}@${REPO_BRANCH}/keys.json`,
+        `https://gcore.jsdelivr.net/gh/${REPO_OWNER}/${REPO_NAME}@${REPO_BRANCH}/keys.json`
+      ];
+
+      // 32 个字符：数字 2-9 + 大写字母（去掉容易混淆的 0、1、I、O）
+      const ALPHABET = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ";
+      const BODY_LENGTH = 15;
+      const MAX_BATCH = 1000;
+      const MAX_TOTAL = 5000;
+
+      const COPY_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/></svg>';
+      const EMPTY_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="8" cy="15" r="4"/><path d="m11 12 8-8m-3 3 3 3m-6 0 2 2"/></svg>';
+
+      const items = []; // { key, plan, duration, days, status, createdAt, expiresAt }
+      const seen = new Set();
+      let freshKeys = new Set();
+      let libraryLoaded = false;
+      let generating = false;
+
+      const $ = id => document.getElementById(id);
+      const countInput = $("countInput");
+      const planInput = $("planInput");
+      const durationSelect = $("durationSelect");
+      const genForm = $("genForm");
+      const genButton = $("genButton");
+      const genButtonText = $("genButtonText");
+      const genMessage = $("genMessage");
+      const genMessageText = $("genMessageText");
+      const libraryStatus = $("libraryStatus");
+      const totalStatus = $("totalStatus");
+      const keyList = $("keyList");
+      const resultCount = $("resultCount");
+      const copyAllButton = $("copyAllButton");
+      const downloadTxtButton = $("downloadTxtButton");
+      const exportJsonButton = $("exportJsonButton");
+      const clearButton = $("clearButton");
+      const syncButton = $("syncButton");
+      const toast = $("toast");
+      const toastText = $("toastText");
+      let toastTimer;
+
+      function escapeHtml(value) {
+        return String(value).replace(/[&<>"']/g, ch => ({
+          "&": "&amp;",
+          "<": "&lt;",
+          ">": "&gt;",
+          '"': "&quot;",
+          "'": "&#39;"
+        }[ch]));
+      }
+
+      // 15 位随机串：ALPHABET 长度 32，256 % 32 === 0，取模无偏差
+      function randomBody() {
+        const bytes = new Uint8Array(BODY_LENGTH);
+        crypto.getRandomValues(bytes);
+        let out = "";
+        for (let i = 0; i < BODY_LENGTH; i++) {
+          out += ALPHABET[bytes[i] % ALPHABET.length];
+        }
+        return out;
+      }
+
+      function normalizeStoredKey(value) {
+        const raw = String(value || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+        if (raw.length === 17 && raw.startsWith("SK")) return `SK-${raw.slice(2)}`;
+        if (raw.length === 15) return `SK-${raw}`;
+        return "";
+      }
+
+      function extractKeyList(data) {
+        if (Array.isArray(data)) return data;
+        if (data && Array.isArray(data.keys)) return data.keys;
+        return null;
+      }
+
+      function fetchJsonWithTimeout(url, ms) {
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), ms);
+        return fetch(url, { cache: "no-store", signal: controller.signal })
+          .then(response => {
+            if (!response.ok) throw new Error(`HTTP ${response.status}`);
+            return response.json();
+          })
+          .finally(() => clearTimeout(timer));
+      }
+
+      function showToast(text) {
+        clearTimeout(toastTimer);
+        toastText.textContent = text;
+        toast.classList.add("visible");
+        toastTimer = setTimeout(() => toast.classList.remove("visible"), 2600);
+      }
+
+      function showMessage(text, type = "error") {
+        genMessageText.textContent = text;
+        genMessage.className = `message visible ${type}`;
+      }
+
+      function clearMessage() {
+        genMessage.className = "message";
+        genMessageText.textContent = "";
+      }
+
+      function syncChips() {
+        document.querySelectorAll(".chip").forEach(chip => {
+          chip.classList.toggle("active", chip.dataset.count === countInput.value.trim());
+        });
+      }
+
+      function render() {
+        resultCount.textContent = `共 ${items.length} 张`;
+        totalStatus.textContent = `列表共 ${items.length} 张卡密`;
+
+        if (!items.length) {
+          keyList.innerHTML = `<div class="empty-state">${EMPTY_ICON}<br>还没有卡密，选择数量后点击「批量生成卡密」</div>`;
+          return;
+        }
+
+        keyList.innerHTML = items.map((item, index) => {
+          const key = escapeHtml(item.key);
+          const tag = `${escapeHtml(item.plan)} · ${escapeHtml(item.duration)}`;
+          const fresh = freshKeys.has(item.key) ? " fresh" : "";
+          const number = String(index + 1).padStart(2, "0");
+          return `<div class="key-row${fresh}">` +
+            `<span class="key-index">${number}</span>` +
+            `<code class="key-text">${key}</code>` +
+            `<span class="key-tag">${tag}</span>` +
+            `<button class="copy-button" type="button" data-copy="${key}" title="复制卡密" aria-label="复制卡密 ${key}">${COPY_ICON}</button>` +
+            `</div>`;
+        }).join("");
+      }
+
+      // ===== 载入 / 合并线上卡密库 =====
+      async function loadLibrary(manual = false) {
+        syncButton.disabled = true;
+        if (manual) {
+          libraryStatus.textContent = "正在重新同步线上卡密库…";
+          clearMessage();
+        }
+
+        for (const url of LIBRARY_SOURCES) {
+          try {
+            const list = extractKeyList(await fetchJsonWithTimeout(url, 2400));
+            if (!list) continue;
+
+            const wasLoaded = libraryLoaded;
+            let added = 0;
+            for (const rawItem of list) {
+              const item = typeof rawItem === "string" ? { key: rawItem } : rawItem;
+              const key = normalizeStoredKey(item && (item.key || item.kami || item.code));
+              if (!key || seen.has(key)) continue;
+              seen.add(key);
+              items.push({
+                key,
+                plan: item.plan || "标准版",
+                duration: item.duration || (item.days ? `${item.days} 天` : "—"),
+                days: typeof item.days === "number" ? item.days : null,
+                status: item.status || "valid",
+                createdAt: item.createdAt || "",
+                expiresAt: item.expiresAt || null
+              });
+              added++;
+            }
+
+            libraryLoaded = true;
+            syncButton.disabled = false;
+            libraryStatus.textContent = wasLoaded && added === 0
+              ? `线上卡密库已是最新 · 当前共 ${items.length} 张`
+              : `已载入线上卡密库 · 当前共 ${items.length} 张`;
+            render();
+            if (manual) showToast("卡密库同步完成");
+            return true;
+          } catch (error) {
+            // 当前来源不可用，继续尝试下一个镜像
+          }
+        }
+
+        libraryLoaded = false;
+        syncButton.disabled = false;
+        libraryStatus.textContent = "未连接线上卡密库 · 导出的 keys.json 仅包含本次生成";
+        render();
+        if (manual) showToast("暂时连不上卡密库，请稍后再试");
+        return false;
+      }
+
+      // ===== 批量生成 =====
+      function durationInfo() {
+        const value = durationSelect.value;
+        if (value === "permanent") return { duration: "永久有效", days: null };
+        const days = Number(value);
+        return { duration: `${days} 天`, days };
+      }
+
+      function handleGenerate(event) {
+        event.preventDefault();
+        if (generating) return;
+        clearMessage();
+
+        const count = Math.floor(Number(countInput.value));
+        if (!Number.isFinite(count) || count < 1) {
+          showMessage("请输入 1 到 1000 之间的生成数量。");
+          countInput.focus();
+          return;
+        }
+        if (count > MAX_BATCH) {
+          showMessage(`单次最多生成 ${MAX_BATCH} 张，请调小数量后重试。`);
+          countInput.focus();
+          return;
+        }
+        if (items.length + count > MAX_TOTAL) {
+          showMessage(`列表上限为 ${MAX_TOTAL} 张，请先导出并清空后再生成。`);
+          return;
+        }
+
+        const plan = (planInput.value || "").trim() || "标准版";
+        const { duration, days } = durationInfo();
+        const now = new Date();
+        const createdAt = now.toISOString();
+        const expiresAt = days ? new Date(now.getTime() + days * 86400000).toISOString() : null;
+
+        generating = true;
+        genButton.disabled = true;
+        genButton.classList.add("loading");
+        genButtonText.textContent = "正在生成";
+        freshKeys = new Set();
+
+        setTimeout(() => {
+          let created = 0;
+          let attempts = 0;
+          const maxAttempts = count * 4 + 100;
+          while (created < count && attempts < maxAttempts) {
+            attempts++;
+            const key = `SK-${randomBody()}`;
+            if (seen.has(key)) continue;
+            seen.add(key);
+            items.push({ key, plan, duration, days, status: "valid", createdAt, expiresAt });
+            freshKeys.add(key);
+            created++;
+          }
+
+          generating = false;
+          genButton.disabled = false;
+          genButton.classList.remove("loading");
+          genButtonText.textContent = "批量生成卡密";
+          render();
+          keyList.scrollTop = keyList.scrollHeight;
+
+          if (created < count) {
+            showMessage(`本批仅生成 ${created} 张（随机去重达到重试上限）。`, "warning");
+          }
+          showToast(`已生成 ${created} 张 SK- 卡密`);
+        }, 80);
+      }
+
+      // ===== 复制 / 下载 =====
+      async function copyText(text) {
+        try {
+          if (navigator.clipboard && window.isSecureContext) {
+            await navigator.clipboard.writeText(text);
+            return true;
+          }
+        } catch (error) {
+          // 继续走降级方案
+        }
+        try {
+          const area = document.createElement("textarea");
+          area.value = text;
+          area.setAttribute("readonly", "");
+          area.style.position = "fixed";
+          area.style.left = "-9999px";
+          document.body.appendChild(area);
+          area.select();
+          const ok = document.execCommand("copy");
+          area.remove();
+          return ok;
+        } catch (error) {
+          return false;
+        }
+      }
+
+      function timestampForFile() {
+        const d = new Date();
+        const p = n => String(n).padStart(2, "0");
+        return `${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}`;
+      }
+
+      function downloadFile(filename, content, mime) {
+        const blob = new Blob([content], { type: mime });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1500);
+      }
+
+      function buildLibraryJson() {
+        return JSON.stringify({
+          version: 1,
+          updatedAt: new Date().toISOString(),
+          keys: items.map(item => ({
+            key: item.key,
+            plan: item.plan,
+            duration: item.duration,
+            days: item.days,
+            status: item.status,
+            createdAt: item.createdAt,
+            expiresAt: item.expiresAt
+          }))
+        }, null, 2) + "\n";
+      }
+
+      // ===== 事件绑定 =====
+      genForm.addEventListener("submit", handleGenerate);
+
+      countInput.addEventListener("input", syncChips);
+
+      document.querySelectorAll(".chip").forEach(chip => {
+        chip.addEventListener("click", () => {
+          countInput.value = chip.dataset.count;
+          syncChips();
+        });
+      });
+
+      keyList.addEventListener("click", async event => {
+        const button = event.target.closest(".copy-button");
+        if (!button) return;
+        const ok = await copyText(button.dataset.copy);
+        showToast(ok ? `已复制 ${button.dataset.copy}` : "复制失败，请手动选择复制");
+      });
+
+      copyAllButton.addEventListener("click", async () => {
+        if (!items.length) {
+          showToast("列表里还没有卡密");
+          return;
+        }
+        const ok = await copyText(items.map(item => item.key).join("\n"));
+        showToast(ok ? `已复制全部 ${items.length} 张卡密` : "复制失败，请手动选择复制");
+      });
+
+      downloadTxtButton.addEventListener("click", () => {
+        if (!items.length) {
+          showToast("列表里还没有卡密");
+          return;
+        }
+        const content = items.map(item => item.key).join("\n") + "\n";
+        downloadFile(`SK卡密-${timestampForFile()}.txt`, content, "text/plain;charset=utf-8");
+        showToast(`已下载 ${items.length} 张卡密的 TXT`);
+      });
+
+      exportJsonButton.addEventListener("click", () => {
+        if (!items.length) {
+          showToast("列表里还没有卡密");
+          return;
+        }
+        downloadFile("keys.json", buildLibraryJson(), "application/json;charset=utf-8");
+        showToast(libraryLoaded
+          ? `已导出 ${items.length} 张卡密的 keys.json`
+          : "已导出 keys.json（未载入线上卡密库，文件仅含本次生成）");
+      });
+
+      clearButton.addEventListener("click", () => {
+        if (!items.length) {
+          showToast("列表已经是空的");
+          return;
+        }
+        if (!window.confirm("确定清空列表吗？未导出的卡密将会丢失。")) return;
+        items.length = 0;
+        seen.clear();
+        freshKeys = new Set();
+        clearMessage();
+        render();
+        showToast("列表已清空");
+      });
+
+      syncButton.addEventListener("click", () => loadLibrary(true));
+
+      // ===== 背景：鼠标光晕 / 星空 =====
+      const glow = document.getElementById("cursorGlow");
+      window.addEventListener("pointermove", event => {
+        glow.style.left = `${event.clientX}px`;
+        glow.style.top = `${event.clientY}px`;
+      }, { passive: true });
+
+      const canvas = document.getElementById("starCanvas");
+      const context = canvas.getContext("2d");
+      let stars = [];
+      let animationFrame;
+
+      function createStars() {
+        const ratio = Math.min(window.devicePixelRatio || 1, 2);
+        canvas.width = window.innerWidth * ratio;
+        canvas.height = window.innerHeight * ratio;
+        canvas.style.width = `${window.innerWidth}px`;
+        canvas.style.height = `${window.innerHeight}px`;
+        context.setTransform(ratio, 0, 0, ratio, 0, 0);
+        const count = Math.min(95, Math.floor(window.innerWidth * window.innerHeight / 16000));
+        stars = Array.from({ length: count }, () => ({
+          x: Math.random() * window.innerWidth,
+          y: Math.random() * window.innerHeight,
+          radius: Math.random() * 1.05 + 0.2,
+          alpha: Math.random() * 0.45 + 0.08,
+          speed: Math.random() * 0.018 + 0.004,
+          phase: Math.random() * Math.PI * 2
+        }));
+      }
+
+      function drawStars(time = 0) {
+        context.clearRect(0, 0, window.innerWidth, window.innerHeight);
+        for (const star of stars) {
+          const alpha = star.alpha * (0.65 + Math.sin(time * star.speed * 0.01 + star.phase) * 0.35);
+          context.beginPath();
+          context.arc(star.x, star.y, star.radius, 0, Math.PI * 2);
+          context.fillStyle = `rgba(202, 197, 255, ${alpha})`;
+          context.fill();
+        }
+        animationFrame = requestAnimationFrame(drawStars);
+      }
+
+      if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+        createStars();
+        drawStars();
+        window.addEventListener("resize", () => {
+          cancelAnimationFrame(animationFrame);
+          createStars();
+          drawStars();
+        });
+      }
+
+      // ===== 初始化 =====
+      render();
+      loadLibrary(false);
+    })();
+  </script>
+</body>
+</html>
