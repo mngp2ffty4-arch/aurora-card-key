@@ -1383,8 +1383,8 @@
       let toastTimer;
       let verifying = false;
 
-      const keyMap = new Map(BUILTIN_KEYS.map(item => [item.key, item]));
-      let libraryPromise = null;
+      let keyMap = new Map(BUILTIN_KEYS.map(item => [item.key, item]));
+      let syncPromise = null;
 
       // 输入框只保存 SK- 之后的 15 位；粘贴完整卡密（如 SK-XXXX…）会自动去掉前缀
       function formatBody(value) {
@@ -1441,28 +1441,47 @@
         return null;
       }
 
-      async function syncKeyLibrary() {
-        for (const url of KEY_LIBRARY_SOURCES) {
-          try {
-            const list = extractKeyList(await fetchJsonWithTimeout(url, 2400));
-            if (!list) continue;
-            for (const rawItem of list) {
-              const item = typeof rawItem === "string" ? { key: rawItem } : rawItem;
-              const key = normalizeStoredKey(item && (item.key || item.kami || item.code));
-              if (!key) continue;
-              keyMap.set(key, { ...item, key });
+      function syncKeyLibrary() {
+        if (syncPromise) return syncPromise;
+        syncPromise = (async () => {
+          for (const url of KEY_LIBRARY_SOURCES) {
+            try {
+              // raw 源加时间戳绕过缓存，生成器上传后立即能读到最新 keys.json
+              const fetchUrl = url.includes("raw.githubusercontent.com")
+                ? `${url}${url.includes("?") ? "&" : "?"}t=${Date.now()}`
+                : url;
+              const list = extractKeyList(await fetchJsonWithTimeout(fetchUrl, 2400));
+              if (!list) continue;
+              const nextMap = new Map(BUILTIN_KEYS.map(item => [item.key, item]));
+              for (const rawItem of list) {
+                const item = typeof rawItem === "string" ? { key: rawItem } : rawItem;
+                const key = normalizeStoredKey(item && (item.key || item.kami || item.code));
+                if (!key) continue;
+                nextMap.set(key, { ...item, key });
+              }
+              keyMap = nextMap;
+              setSyncState("online", `卡密库已同步 · ${countAvailableKeys()} 张可用`);
+              return true;
+            } catch (error) {
+              // 当前来源不可用，继续尝试下一个镜像
             }
-            setSyncState("online", `卡密库已同步 · ${countAvailableKeys()} 张可用`);
-            return true;
-          } catch (error) {
-            // 当前来源不可用，继续尝试下一个镜像
           }
-        }
-        setSyncState("offline", "离线模式 · 卡密库暂时无法连接");
-        return false;
+          setSyncState("offline", "离线模式 · 卡密库暂时无法连接");
+          return false;
+        })().finally(() => {
+          syncPromise = null;
+        });
+        return syncPromise;
       }
 
-      libraryPromise = syncKeyLibrary();
+      syncKeyLibrary();
+      // 后台每 40 秒静默刷新一次卡密库，生成器新上传的卡密无需手动刷新页面
+      setInterval(() => {
+        if (!document.hidden) syncKeyLibrary();
+      }, 40000);
+      document.addEventListener("visibilitychange", () => {
+        if (!document.hidden) syncKeyLibrary();
+      });
 
       function setMessage(text, type = "error") {
         if (!text) {
@@ -1567,7 +1586,7 @@
         setLoading(true);
         await Promise.all([
           new Promise(resolve => setTimeout(resolve, 1250)),
-          libraryPromise || Promise.resolve()
+          syncKeyLibrary()
         ]);
         setLoading(false);
 
