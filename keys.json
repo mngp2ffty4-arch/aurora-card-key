@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updatedAt": "2026-12-21T08:20:46.400Z",
+  "updatedAt": "2026-12-21T08:24:28.047Z",
   "keys": [
     {
       "key": "SK-CKQCA44WYXUQPHD",
@@ -10,6 +10,15 @@
       "status": "valid",
       "createdAt": "2026-12-21T08:20:45.132Z",
       "expiresAt": "2027-12-21T08:20:45.132Z"
+    },
+    {
+      "key": "SK-UHPWFXSPUCUTUGK",
+      "plan": "星耀123",
+      "duration": "30 天",
+      "days": 30,
+      "status": "valid",
+      "createdAt": "2026-12-21T08:24:26.878Z",
+      "expiresAt": "2027-01-20T08:24:26.878Z"
     }
   ]
 }
