@@ -53,8 +53,7 @@
       color: inherit;
     }
 
-    button,
-    .demo-key {
+    button {
       -webkit-tap-highlight-color: transparent;
     }
 
@@ -781,57 +780,6 @@
       display: none;
     }
 
-    .demo-section {
-      margin-top: 25px;
-      padding-top: 22px;
-      border-top: 1px solid rgba(255, 255, 255, 0.065);
-    }
-
-    .demo-title {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      margin-bottom: 12px;
-      color: #6f768f;
-      font-size: 10px;
-    }
-
-    .demo-title::before,
-    .demo-title::after {
-      content: "";
-      flex: 1;
-      height: 1px;
-      background: rgba(255, 255, 255, 0.045);
-    }
-
-    .demo-list {
-      display: flex;
-      gap: 7px;
-    }
-
-    .demo-key {
-      flex: 1;
-      min-width: 0;
-      padding: 8px 4px;
-      overflow: hidden;
-      border: 1px solid rgba(255, 255, 255, 0.065);
-      border-radius: 8px;
-      color: #858ca7;
-      background: rgba(255, 255, 255, 0.022);
-      cursor: pointer;
-      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-      font-size: 9px;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-      transition: 0.2s;
-    }
-
-    .demo-key:hover {
-      border-color: rgba(163, 142, 255, 0.25);
-      color: #bcb0f4;
-      background: rgba(149, 123, 255, 0.065);
-    }
-
     .security-note {
       display: flex;
       align-items: center;
@@ -1191,10 +1139,6 @@
         font-size: 13px;
       }
 
-      .demo-key {
-        font-size: 8px;
-      }
-
       .card-halo {
         display: none;
       }
@@ -1363,14 +1307,6 @@
                 </button>
               </form>
 
-              <div class="demo-section">
-                <div class="demo-title">点击使用演示卡密</div>
-                <div class="demo-list">
-                  <button class="demo-key" type="button" data-key="SK-XXRAYQ6GAEFVKMF">SK-XXRAYQ6GAEFVKMF</button>
-                  <button class="demo-key" type="button" data-key="SK-NX3ZQZXFN4GRPW4">SK-NX3ZQZXFN4GRPW4</button>
-                  <button class="demo-key" type="button" data-key="SK-J256GQVT28BK3R6">SK-J256GQVT28BK3R6</button>
-                </div>
-              </div>
               <div class="security-note">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 3 4.5 6v5.2c0 4.6 3.1 8.2 7.5 9.8 4.4-1.6 7.5-5.2 7.5-9.8V6L12 3Z"/></svg>
                 前端功能演示，正式项目请在服务端安全校验卡密
@@ -1425,13 +1361,8 @@
         "https://gcore.jsdelivr.net/gh/mngp2ffty4-arch/aurora-card-key@main/keys.json"
       ];
 
-      // 内置兜底卡密：卡密库暂时连不上时仍可验证（与仓库 keys.json 中的演示卡密一致）
-      const BUILTIN_KEYS = [
-        { key: "SK-XXRAYQ6GAEFVKMF", plan: "星耀专业版", duration: "365 天", days: 365, status: "valid", createdAt: "2026-12-21T07:00:00.000Z", expiresAt: "2027-12-21T07:00:00.000Z" },
-        { key: "SK-NX3ZQZXFN4GRPW4", plan: "月光高级版", duration: "180 天", days: 180, status: "valid", createdAt: "2026-12-21T07:00:00.000Z", expiresAt: "2027-06-19T07:00:00.000Z" },
-        { key: "SK-J256GQVT28BK3R6", plan: "新星体验版", duration: "30 天", days: 30, status: "valid", createdAt: "2026-12-21T07:00:00.000Z", expiresAt: "2027-01-20T07:00:00.000Z" },
-        { key: "SK-DPPPPRY2JPU4JVT", plan: "历史体验版", duration: "已结束", days: 30, status: "expired", createdAt: "2024-01-01T00:00:00.000Z", expiresAt: "2024-01-31T00:00:00.000Z" }
-      ];
+      // 不内置任何试用卡密：有效卡密只来自仓库 keys.json（用卡密生成器生成后导出上传）
+      const BUILTIN_KEYS = [];
 
       const form = document.getElementById("verifyForm");
       const input = document.getElementById("keyInput");
@@ -1527,7 +1458,7 @@
             // 当前来源不可用，继续尝试下一个镜像
           }
         }
-        setSyncState("offline", "离线模式 · 使用内置卡密");
+        setSyncState("offline", "离线模式 · 卡密库暂时无法连接");
         return false;
       }
 
@@ -1610,16 +1541,6 @@
           input.focus();
           showToast("请使用 Ctrl 或 Command + V 粘贴");
         }
-      });
-
-      document.querySelectorAll(".demo-key").forEach(button => {
-        button.addEventListener("click", () => {
-          input.value = formatBody(button.dataset.key);
-          clearButton.classList.add("visible");
-          inputWrap.classList.remove("error");
-          setMessage("");
-          input.focus();
-        });
       });
 
       form.addEventListener("submit", async event => {
